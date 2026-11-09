@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/admin.js" defer></script>
+</head>
+<body data-page="admin">
+<header class="topbar">
+  <span class="brand">IT Library <small>Admin</small></span>
+  <nav>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <form class="glass card" id="loginForm" style="max-width:400px">
+    <h3>Admin login</h3>
+    <label for="pw">Admin password</label>
+    <input id="pw" type="password" required>
+    <button class="btn" type="submit">Enter</button>
+    <div id="loginMsg"></div>
+  </form>
+
+  <div id="dash" hidden>
+    <section class="card">
+      <h3>Payments received</h3>
+      <div style="overflow-x:auto"><table id="payTable"></table></div>
+    </section>
+    <section class="card">
+      <h3>Student requests (new courses &amp; projects)</h3>
+      <div style="overflow-x:auto"><table id="reqTable"></table></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

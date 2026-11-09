@@ -1,0 +1,298 @@
+require('dotenv').config();
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const sanitizeHtml = require('sanitize-html');
+const { createClient } = require('@supabase/supabase-js');
+
+const PORT = process.env.PORT || 3000;
+const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const FREE_LIMIT = Number(process.env.AI_FREE_LIMIT || 10);
+const LOCKOUT_HOURS = Number(process.env.AI_LOCKOUT_HOURS || 5);
+
+if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  console.warn('[warn] Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env');
+}
+if (!process.env.ZAI_API_KEY) {
+  console.warn('[warn] Set ZAI_API_KEY in .env - AI endpoint will reject questions');
+}
+
+const supabase = createClient(
+  process.env.SUPABASE_URL || 'http://localhost',
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 'missing-key'
+);
+
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// ---- Security headers (XSS protection / output encoding at the HTTP level) ----
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: true,
+    directives: {
+      'default-src': ["'self'"],
+      'img-src': ["'self'", 'data:'],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'connect-src': ["'self'"],
+      'script-src': ["'self'"],
+    },
+  },
+  referrerPolicy: { policy: 'no-referrer' },
+}));
+
+app.use(express.json({ limit: '64kb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ---- Rate limiting ----
+const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 15 });
+const aiLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 20 });
+app.use('/api/', apiLimiter);
+
+// ---- Input sanitization helper (strip all tags, then HTML-encode on output) ----
+const clean = (v) => sanitizeHtml(String(v ?? ''), { allowedTags: [], allowedAttributes: {} }).slice(0, 4000);
+const enc = (v) => String(v ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+// ---- Signed session cookies (no secrets ever sent to the browser) ----
+function sign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const mac = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
+  return `${body}.${mac}`;
+}
+function verify(token) {
+  if (!token || !token.includes('.')) return null;
+  const [body, mac] = token.split('.');
+  const expect = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
+  const a = Buffer.from(mac), b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try { return JSON.parse(Buffer.from(body, 'base64url').toString()); } catch { return null; }
+}
+function readCookie(name, req) {
+  const raw = (req.headers.cookie || '').split('; ').find(c => c.startsWith(name + '='));
+  return raw ? decodeURIComponent(raw.split('=')[1]) : null;
+}
+
+async function student(req) {
+  const s = verify(readCookie('sid', req));
+  if (!s) return null;
+  const { data } = await supabase.from('students').select('*').eq('id', s.id).single().catch(() => ({ data: null }));
+  return data || null;
+}
+function requireStudent(req, res, next) {
+  student(req).then(st => {
+    if (!st) return res.status(401).json({ error: 'Please sign in first.' });
+    req.student = st; next();
+  }).catch(() => res.status(500).json({ error: 'Server error' }));
+}
+function requireAdmin(req, res, next) {
+  const a = verify(readCookie('admin', req));
+  if (!a || a.role !== 'admin') return res.status(401).json({ error: 'Admin login required.' });
+  next();
+}
+
+// ================= AUTH =================
+app.post('/api/signin', authLimiter, async (req, res) => {
+  const fullName = clean(req.body.fullName), email = clean(req.body.email), phone = clean(req.body.phone);
+  if (!fullName || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !/^[+0-9 -]{7,15}$/.test(phone)) {
+    return res.status(400).json({ error: 'Check your full name, email and phone number.' });
+  }
+  let { data: st } = await supabase.from('students').select('*').eq('email', email).single();
+  if (!st) {
+    const r = await supabase.from('students').insert({ full_name: fullName, email, phone }).select().single();
+    if (r.error) return res.status(500).json({ error: 'Could not save your account.' });
+    st = r.data;
+  }
+  res.setHeader('Set-Cookie', `sid=${sign({ id: st.id })}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`);
+  res.json({ ok: true, student: { fullName: enc(st.full_name), email: enc(st.email), aiSubscribed: st.ai_subscribed } });
+});
+
+app.get('/api/me', async (req, res) => {
+  const st = await student(req);
+  res.json(st ? { fullName: enc(st.full_name), email: enc(st.email), aiSubscribed: st.ai_subscribed } : null);
+});
+
+app.post('/api/signout', (req, res) => {
+  res.setHeader('Set-Cookie', 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+  res.json({ ok: true });
+});
+
+// ================= CATALOG =================
+app.get('/api/catalog', async (req, res) => {
+  const [c, p] = await Promise.all([
+    supabase.from('courses').select('track,stack,title,level,price,description'),
+    supabase.from('projects').select('track,stack,title,level,price,description'),
+  ]);
+  res.json({ courses: c.data || [], projects: p.data || [] });
+});
+
+// ================= PAYMENTS =================
+app.post('/api/payments', requireStudent, async (req, res) => {
+  const plan = clean(req.body.plan), method = clean(req.body.method);
+  const reference = clean(req.body.reference);
+  const amount = Number(req.body.amount);
+  if (!['ai-subscription', 'course', 'project'].includes(plan) || !reference || !(amount > 0)) {
+    return res.status(400).json({ error: 'Invalid payment details.' });
+  }
+  const { error } = await supabase.from('payments').insert({
+    student_id: req.student.id, plan, amount, method: method || 'bank_transfer',
+    reference, item: clean(req.body.item) || null,
+  });
+  if (error) return res.status(500).json({ error: 'Could not record payment.' });
+  res.json({ ok: true, message: 'Payment recorded. The admin will verify and activate it.' });
+});
+
+// ================= COURSE/PROJECT REQUESTS =================
+app.post('/api/requests', requireStudent, aiLimiter, async (req, res) => {
+  const kind = clean(req.body.kind), title = clean(req.body.title), details = clean(req.body.details);
+  if (!['course', 'project'].includes(kind) || !title) {
+    return res.status(400).json({ error: 'Choose course or project and give a title.' });
+  }
+  const { error } = await supabase.from('requests').insert({
+    student_id: req.student.id, kind, title, details, stack: clean(req.body.stack) || null,
+  });
+  if (error) return res.status(500).json({ error: 'Could not save your request.' });
+  res.json({ ok: true, message: 'Request sent to the admin.' });
+});
+
+// ================= AI CHATBOT (Z.ai proxy) =================
+const SYSTEM_PROMPT = `You are the IT Library helper for IT and computer science students.
+Rules:
+- Answer questions about programming concepts, syntax, debugging, fixing bugs and explaining errors.
+- Help students understand THEIR existing code and how to solve problems in it.
+- You must NEVER write complete projects or full course assignments for a student. If asked to build a project from scratch, politely refuse, explain that the library sells ready projects instead, and suggest the catalog page.
+- Keep answers short, practical, with small code snippets when useful.`;
+
+app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
+  const question = clean(req.body.question);
+  if (!question) return res.status(400).json({ error: 'Type a question first.' });
+
+  // 1) Subscription / quota check: free students get AI_FREE_LIMIT questions per rolling LOCKOUT_HOURS window
+  let subscribed = req.student.ai_subscribed &&
+    (!req.student.subscription_until || new Date(req.student.subscription_until) > new Date());
+
+  let used = 0, windowStart = null;
+  if (!subscribed) {
+    windowStart = new Date(Date.now() - LOCKOUT_HOURS * 3600 * 1000);
+    const { count } = await supabase.from('ai_usage')
+      .select('*', { count: 'exact', head: true })
+      .eq('student_id', req.student.id).gte('created_at', windowStart.toISOString());
+    used = count || 0;
+    if (used >= FREE_LIMIT) {
+      const { data: last } = await supabase.from('ai_usage')
+        .select('created_at').eq('student_id', req.student.id)
+        .gte('created_at', windowStart.toISOString()).order('created_at').limit(1).maybeSingle();
+      const unlock = new Date((last?.created_at || Date.now()) + LOCKOUT_HOURS * 3600 * 1000);
+      return res.status(429).json({
+        locked: true, used, limit: FREE_LIMIT,
+        message: `You used all ${FREE_LIMIT} free questions. Pay for the AI subscription to continue, or the chatbot reopens at ${unlock.toLocaleString()}.`,
+      });
+    }
+  }
+
+  if (!process.env.ZAI_API_KEY) {
+    return res.status(500).json({ error: 'AI is not configured yet (missing ZAI_API_KEY in .env).' });
+  }
+
+  // 2) Ask Z.ai - key stays on the server only
+  try {
+    const r = await fetch(`${process.env.ZAI_BASE_URL || 'https://api.z.ai/api/paas/v4'}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.ZAI_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: process.env.ZAI_MODEL || 'glm-4.5-flash',
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: question },
+        ],
+        temperature: 0.4,
+      }),
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      console.error('Z.ai error', r.status, t.slice(0, 300));
+      return res.status(502).json({ error: 'The AI service is busy, try again in a minute.' });
+    }
+    const json = await r.json();
+    const answer = json.choices?.[0]?.message?.content || 'No answer returned.';
+
+    // 3) Log usage for the quota
+    await supabase.from('ai_usage').insert({ student_id: req.student.id, question: question.slice(0, 500) });
+    const remaining = subscribed ? null : FREE_LIMIT - used - 1;
+    res.json({ answer: enc(answer), remaining, subscribed });
+  } catch (e) {
+    console.error(e);
+    res.status(502).json({ error: 'Could not reach the AI service.' });
+  }
+});
+
+app.get('/api/ai/status', requireStudent, async (req, res) => {
+  const subscribed = req.student.ai_subscribed &&
+    (!req.student.subscription_until || new Date(req.student.subscription_until) > new Date());
+  if (subscribed) return res.json({ subscribed: true, remaining: Infinity });
+  const windowStart = new Date(Date.now() - LOCKOUT_HOURS * 3600 * 1000);
+  const { count } = await supabase.from('ai_usage')
+    .select('*', { count: 'exact', head: true })
+    .eq('student_id', req.student.id).gte('created_at', windowStart.toISOString());
+  res.json({ subscribed: false, remaining: Math.max(0, FREE_LIMIT - (count || 0)), limit: FREE_LIMIT });
+});
+
+// ================= ADMIN =================
+app.post('/api/admin/login', authLimiter, (req, res) => {
+  const pw = String(req.body.password || '');
+  const expected = String(process.env.ADMIN_PASSWORD || '');
+  const h = (s) => crypto.createHash('sha256').update(s).digest();
+  if (!expected || !crypto.timingSafeEqual(h(pw), h(expected))) {
+    return res.status(401).json({ error: 'Wrong admin password.' });
+  }
+  res.setHeader('Set-Cookie', `admin=${sign({ role: 'admin' })}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800`);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/payments', requireAdmin, async (req, res) => {
+  const { data } = await supabase.from('payments')
+    .select('id, plan, item, amount, method, reference, status, created_at, students(full_name, email)')
+    .order('created_at', { ascending: false }).limit(200);
+  res.json({ payments: (data || []).map(p => ({ ...p, students: p.students && { full_name: enc(p.students.full_name), email: enc(p.students.email) } })) });
+});
+
+app.post('/api/admin/payments/:id/approve', requireAdmin, async (req, res) => {
+  const { data: pay } = await supabase.from('payments').select('*').eq('id', req.params.id).single();
+  if (!pay) return res.status(404).json({ error: 'Payment not found.' });
+  await supabase.from('payments').update({ status: 'approved' }).eq('id', pay.id);
+  if (pay.plan === 'ai-subscription') {
+    const until = new Date(Date.now() + 30 * 86400 * 1000);
+    await supabase.from('students').update({ ai_subscribed: true, subscription_until: until.toISOString() }).eq('id', pay.student_id);
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/payments/:id/reject', requireAdmin, async (req, res) => {
+  await supabase.from('payments').update({ status: 'rejected' }).eq('id', req.params.id);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/requests', requireAdmin, async (req, res) => {
+  const { data } = await supabase.from('requests')
+    .select('id, kind, stack, title, details, status, created_at, students(full_name, email)')
+    .order('created_at', { ascending: false }).limit(200);
+  res.json({ requests: (data || []).map(r => ({ ...r, students: r.students && { full_name: enc(r.students.full_name), email: enc(r.students.email) } })) });
+});
+
+app.post('/api/admin/requests/:id/status', requireAdmin, async (req, res) => {
+  const status = clean(req.body.status);
+  if (!['new', 'in_progress', 'delivered'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
+  await supabase.from('requests').update({ status }).eq('id', req.params.id);
+  res.json({ ok: true });
+});
+
+app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+
+app.listen(PORT, () => console.log(`IT Library V5 running at http://localhost:${PORT}`));

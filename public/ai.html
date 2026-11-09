@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Helper - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body data-page="ai">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link" href="/">Home</a>
+    <a class="link" href="/catalog.html">Courses &amp; Projects</a>
+    <a class="link" href="/hints.html">Beginner Hints</a>
+    <span id="who"></span>
+    <a class="link" href="/signin.html" id="authLink">Sign in</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="chat card">
+    <h2>AI Helper</h2>
+    <p class="muted">Ask about concepts, errors, or bugs in <b>your</b> code.
+       The AI will not build projects for you - ready projects are in the <a href="/catalog.html">catalog</a>.</p>
+    <div class="quota" id="quota"></div>
+    <div class="chatlog" id="chatlog"></div>
+    <form class="chatbar" id="askForm">
+      <input id="question" maxlength="2000" placeholder="Paste your error or describe your bug..." required>
+      <button class="btn" type="submit" id="sendBtn" style="margin:0">Ask</button>
+    </form>
+    <div id="aiMsg"></div>
+  </div>
+</main>
+</body>
+</html>

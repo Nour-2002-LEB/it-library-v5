@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body data-page="signin">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link" href="/">Home</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <form class="glass card" id="signinForm">
+    <h2>Student sign in</h2>
+    <p class="muted">One-time details. Your email is your account.</p>
+    <label for="fullName">Full name</label>
+    <input id="fullName" name="fullName" required maxlength="80" autocomplete="name">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required maxlength="120" autocomplete="email">
+    <label for="phone">Phone number</label>
+    <input id="phone" name="phone" required maxlength="15" autocomplete="tel" placeholder="+961 ...">
+    <button class="btn" type="submit">Sign in</button>
+    <div id="signinMsg"></div>
+  </form>
+</main>
+</body>
+</html>

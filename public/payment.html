@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pricing &amp; Payments - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body data-page="payment">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link" href="/">Home</a>
+    <a class="link" href="/catalog.html">Courses &amp; Projects</a>
+    <a class="link" href="/ai.html">AI Helper</a>
+    <span id="who"></span>
+    <a class="link" href="/signin.html" id="authLink">Sign in</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h3>AI Subscription</h3>
+      <p class="price">$5 / month</p>
+      <p class="muted">Unlimited AI questions. Without it you get 10 questions every 5 hours.</p>
+    </div>
+    <div class="card">
+      <h3>Courses</h3>
+      <p class="muted">From $5. See the exact price on each course card in the catalog.</p>
+    </div>
+    <div class="card">
+      <h3>Projects</h3>
+      <p class="muted">From $15 up to graduation systems. Source code + setup guide included.</p>
+    </div>
+  </div>
+
+  <div class="card" style="max-width:520px;margin:30px auto">
+    <h3>Record a payment</h3>
+    <p class="muted">Pay by bank transfer / wallet / card, then write the transaction reference here.
+       The admin verifies it and activates your subscription or order.</p>
+    <form id="payForm">
+      <label for="plan">What are you paying for?</label>
+      <select id="plan">
+        <option value="ai-subscription">AI subscription ($5)</option>
+        <option value="course">A course</option>
+        <option value="project">A project</option>
+      </select>
+      <label for="item">Course / project title (if any)</label>
+      <input id="item" maxlength="150">
+      <label for="amount">Amount ($)</label>
+      <input id="amount" type="number" min="1" step="0.01" required>
+      <label for="method">Method</label>
+      <select id="method">
+        <option value="bank_transfer">Bank transfer (Whish / OMT / BLOM)</option>
+        <option value="wallet">Wallet (Whish money)</option>
+        <option value="card">Card</option>
+      </select>
+      <label for="reference">Transaction reference number</label>
+      <input id="reference" required maxlength="60">
+      <button class="btn" type="submit">Submit payment</button>
+    </form>
+    <div id="payMsg"></div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Courses &amp; Projects - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body data-page="catalog" class="bg-mirror">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link" href="/">Home</a>
+    <a class="link" href="/hints.html">Beginner Hints</a>
+    <a class="link" href="/ai.html">AI Helper</a>
+    <a class="link" href="/payment.html">Pricing</a>
+    <span id="who"></span>
+    <a class="link" href="/signin.html" id="authLink">Sign in</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="tabs" id="trackTabs" role="tablist">
+    <button class="tab active" data-track="fullstack" role="tab">Full Stack Web</button>
+    <button class="tab" data-track="mobile" role="tab">Mobile Apps</button>
+    <button class="tab" data-track="csharp" role="tab">C#</button>
+  </div>
+
+  <div class="split" style="margin-top:22px">
+    <aside class="side" id="stackSide">
+      <h4>Tracks</h4>
+      <!-- filled by app.js -->
+    </aside>
+
+    <section>
+      <h2 style="margin-bottom:6px">Courses</h2>
+      <div class="grid" id="courseGrid"></div>
+      <h2 style="margin:26px 0 6px">Projects for sale</h2>
+      <div class="grid" id="projectGrid"></div>
+      <div class="card" style="margin-top:26px">
+        <h3>Need something that is not here?</h3>
+        <p class="muted">Send a request - the admin will build the course or project for you.</p>
+        <form id="requestForm" style="max-width:460px">
+          <label for="reqKind">I want a...</label>
+          <select id="reqKind"><option value="course">Course</option><option value="project">Project</option></select>
+          <label for="reqTitle">Title / idea</label>
+          <input id="reqTitle" required maxlength="120" placeholder="e.g. React notes app with login">
+          <label for="reqDetails">Details (optional)</label>
+          <textarea id="reqDetails" rows="3" maxlength="1000" placeholder="Features, deadline, budget..."></textarea>
+          <button class="btn" type="submit">Send request</button>
+        </form>
+        <div id="reqMsg"></div>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

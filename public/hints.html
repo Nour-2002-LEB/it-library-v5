@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beginner Hints - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body data-page="hints" class="bg-colonnade">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link" href="/">Home</a>
+    <a class="link" href="/catalog.html">Courses &amp; Projects</a>
+    <a class="link" href="/ai.html">AI Helper</a>
+    <span id="who"></span>
+    <a class="link" href="/signin.html" id="authLink">Sign in</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <h1>Beginner hints</h1>
+  <div class="card" style="margin-top:16px">
+    <h3>How to start building your first project</h3>
+    <ol style="margin:10px 0 0 20px; line-height:1.9">
+      <li>Pick <b>one</b> idea you can finish in a week (to-do list, calculator, student records).</li>
+      <li>Write the features on paper first - inputs, outputs, screens. This is your mini spec.</li>
+      <li>Build the smallest version that runs (even ugly), then add features one by one.</li>
+      <li>Save your code with <b>git</b> from day one: <code>git init</code>, commit after every working feature.</li>
+      <li>When an error appears: read the <b>first</b> line of the error, find the file and line number, fix, run again.</li>
+      <li>Do not copy whole projects. Type small parts, run them, and change one thing at a time to see what happens.</li>
+      <li>Stuck for more than 30 minutes? Ask the <a href="/ai.html">AI helper</a> with your exact error message.</li>
+    </ol>
+  </div>
+
+  <h2 style="margin-top:30px">Syntax cheat sheets</h2>
+  <p class="muted">Choose a language, then fold a topic to see how it is written in that language.</p>
+  <div id="langPick" class="langpick"></div>
+  <div id="topics"></div>
+</main>
+</body>
+</html>

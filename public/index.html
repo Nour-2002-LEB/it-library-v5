@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IT Library V5 - Courses &amp; Projects for CS Students</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/app.js" defer></script>
+</head>
+<body data-page="home">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link" href="/catalog.html">Courses &amp; Projects</a>
+    <a class="link" href="/hints.html">Beginner Hints</a>
+    <a class="link" href="/ai.html">AI Helper</a>
+    <a class="link" href="/payment.html">Pricing</a>
+    <span id="who"></span>
+    <a class="link" href="/signin.html" id="authLink">Sign in</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>Your online library for IT &amp; Computer Science</h1>
+  <p>Buy ready-made courses and projects, learn how to start with clear beginner hints,
+     and ask the AI helper when your code has a bug - it answers questions and fixes problems,
+     it does not build your project for you.</p>
+  <button class="btn" data-go="/catalog.html">Browse the library</button>
+</section>
+
+<main class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h3>Full Stack Web</h3>
+      <p class="muted">HTML + CSS, HTML + CSS + JS, HTML + Bootstrap, and React tracks with courses and real projects.</p>
+      <button class="btn" data-go="/catalog.html#fullstack">Open track</button>
+    </div>
+    <div class="card">
+      <h3>Mobile Apps</h3>
+      <p class="muted">Flutter, and Java + SQLite desktop/offline app courses and projects.</p>
+      <button class="btn" data-go="/catalog.html#mobile">Open track</button>
+    </div>
+    <div class="card">
+      <h3>C#</h3>
+      <p class="muted">Console, WinForms and ASP.NET Core courses and graduation-level projects.</p>
+      <button class="btn" data-go="/catalog.html#csharp">Open track</button>
+    </div>
+    <div class="card">
+      <h3>AI Helper</h3>
+      <p class="muted">Stuck on an error? Ask anything. 10 free questions, then a 5-hour cooldown or a small subscription.</p>
+      <button class="btn" data-go="/ai.html">Ask the AI</button>
+    </div>
+  </div>
+</main>
+<footer>IT Library V5 - built for students, by a student.</footer>
+</body>
+</html>
