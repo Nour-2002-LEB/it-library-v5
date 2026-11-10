@@ -80,7 +80,7 @@ function readCookie(name, req) {
 async function student(req) {
   const s = verify(readCookie('sid', req));
   if (!s) return null;
-  const { data } = await supabase.from('students').select('*').eq('id', s.id).single().catch(() => ({ data: null }));
+  const { data } = await supabase.from('students').select('*').eq('id', s.id).maybeSingle();
   return data || null;
 }
 function requireStudent(req, res, next) {
