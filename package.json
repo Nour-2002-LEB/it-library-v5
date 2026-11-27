@@ -1,7 +1,7 @@
 {
   "name": "it-library-v5",
   "version": "5.0.0",
-  "description": "Online library for IT & CS students - courses, projects, AI helper (Z.ai), Supabase",
+  "description": "Online library for IT & CS students - courses, projects, AI helper (Claude), Supabase",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -15,8 +15,8 @@ const LOCKOUT_HOURS = Number(process.env.AI_LOCKOUT_HOURS || 5);
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.warn('[warn] Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env');
 }
-if (!process.env.ZAI_API_KEY) {
-  console.warn('[warn] Set ZAI_API_KEY in .env - AI endpoint will reject questions');
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.warn('[warn] Set ANTHROPIC_API_KEY in .env - AI endpoint will reject questions');
 }
 
 const supabase = createClient(
@@ -159,7 +159,7 @@ app.post('/api/requests', requireStudent, aiLimiter, async (req, res) => {
   res.json({ ok: true, message: 'Request sent to the admin.' });
 });
 
-// ================= AI CHATBOT (Z.ai proxy) =================
+// ================= AI CHATBOT (Claude proxy) =================
 const SYSTEM_PROMPT = `You are the IT Library helper for IT and computer science students.
 Rules:
 - Answer questions about programming concepts, syntax, debugging, fixing bugs and explaining errors.
@@ -194,34 +194,34 @@ app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
     }
   }
 
-  if (!process.env.ZAI_API_KEY) {
-    return res.status(500).json({ error: 'AI is not configured yet (missing ZAI_API_KEY in .env).' });
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(500).json({ error: 'AI is not configured yet (missing ANTHROPIC_API_KEY in .env).' });
   }
 
-  // 2) Ask Z.ai - key stays on the server only
+  // 2) Ask Claude - key stays on the server only
   try {
-    const r = await fetch(`${process.env.ZAI_BASE_URL || 'https://api.z.ai/api/paas/v4'}/chat/completions`, {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${process.env.ZAI_API_KEY}`,
+        'x-api-key': process.env.ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: process.env.ZAI_MODEL || 'glm-4.5-flash',
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: question },
-        ],
+        model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
+        max_tokens: 1024,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: 'user', content: question }],
         temperature: 0.4,
       }),
     });
     if (!r.ok) {
       const t = await r.text();
-      console.error('Z.ai error', r.status, t.slice(0, 300));
+      console.error('Claude error', r.status, t.slice(0, 300));
       return res.status(502).json({ error: 'The AI service is busy, try again in a minute.' });
     }
     const json = await r.json();
-    const answer = json.choices?.[0]?.message?.content || 'No answer returned.';
+    const answer = (json.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n') || 'No answer returned.';
 
     // 3) Log usage for the quota
     await supabase.from('ai_usage').insert({ student_id: req.student.id, question: question.slice(0, 500) });

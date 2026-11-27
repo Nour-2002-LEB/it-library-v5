@@ -1,7 +1,7 @@
 # IT Library V5
 
 Online library for IT & Computer Science students: buy courses and projects, get beginner hints,
-and ask an AI helper (Z.ai / GLM) that answers questions and fixes bugs in YOUR code - it never
+and ask an AI helper (Claude Haiku) that answers questions and fixes bugs in YOUR code - it never
 builds projects for you.
 
 ## Pages
@@ -19,7 +19,7 @@ builds projects for you.
 1. `npm install`
 2. Copy `.env.example` to `.env` and fill:
    - `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (Supabase dashboard -> Project Settings -> API)
-   - `ZAI_API_KEY` (from https://z.ai console), optionally `ZAI_MODEL`
+   - `ANTHROPIC_API_KEY` (from https://console.anthropic.com), optionally `ANTHROPIC_MODEL`
    - `SESSION_SECRET` (any long random string), `ADMIN_PASSWORD`
 3. Open your Supabase project -> **SQL Editor** -> paste and run `supabase/schema.sql`
    (creates tables, RLS policies, and seeds the catalog).
@@ -32,7 +32,7 @@ builds projects for you.
 - Admin approves a payment -> student gets unlimited AI for 30 days.
 
 ## Security
-- **API keys are server-only** (`.env`); the browser never sees the Z.ai or service-role keys.
+- **API keys are server-only** (`.env`); the browser never sees the Anthropic or service-role keys.
   It talks only to our own `/api/*` routes. Inspect view shows plain client code but no secrets;
   run `npm install -D esbuild && npm run build` to ship minified JS if you want the browser
   files unreadable (note: honest minification, not real protection - see below).
@@ -48,7 +48,7 @@ builds projects for you.
 
 ## Structure
 ```
-server.js            Express app: security, Z.ai proxy, Supabase data layer
+server.js            Express app: security, Claude proxy, Supabase data layer
 supabase/schema.sql  Tables, RLS, seed data
 public/              HTML, css/style.css, js/app.js, js/admin.js, assets/ (backgrounds)
 .env.example         All secrets to copy into .env
