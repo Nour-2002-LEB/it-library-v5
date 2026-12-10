@@ -1,0 +1,29 @@
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  # sanitize-html pulls in htmlparser2, which is ESM-only; bundling inlines it
+  # into the CommonJS handler instead of require()-ing it at cold start.
+  node_bundler = "esbuild"
+
+# The Express app answers every /api route from one function.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200
+
+# Same headers Helmet sets on API responses, applied to the static pages too.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "no-referrer"
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'"

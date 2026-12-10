@@ -17,6 +17,21 @@ early-access sales block that is mounted just above the footer.
 | Pricing & payment record | `/payment.html` | - |
 | Admin (payments + student requests) | `/admin.html` | - |
 
+## Live site (Netlify)
+https://it-library-v5.netlify.app - the Express app runs as one Netlify Function.
+
+- `netlify/functions/api.js` wraps `server.js` with `serverless-http`, so `/api/*` is served by the
+  same code as `npm start`. `netlify.toml` publishes `public/` as static files, routes `/api/*` to
+  the function, maps `/admin` to `admin.html`, and copies the Helmet security headers onto static pages.
+- `node_bundler = "esbuild"` is required: `sanitize-html` depends on `htmlparser2`, which is ESM-only,
+  and the function runtime fails to `require()` it otherwise.
+- Set these in Netlify (Project configuration -> Environment variables -> Values): `SUPABASE_URL`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `SESSION_SECRET`,
+  `ADMIN_PASSWORD`, `AI_FREE_LIMIT`, `AI_LOCKOUT_HOURS`.
+  `SESSION_SECRET` must be a fixed value - if it is missing, each cold start signs cookies with a new
+  key and everyone gets logged out.
+- Deploy a new version: `netlify deploy --prod`.
+
 ## Setup
 1. `npm install`
 2. Copy `.env.example` to `.env` and fill:
@@ -66,5 +81,7 @@ server.js              Express app: security, Claude proxy, Supabase data layer
 supabase/schema.sql    Tables, RLS, seed data
 public/                HTML, css/style.css, js/app.js, js/bg.js, js/admin.js, assets/ (backgrounds)
 scripts/               mock-supabase.js + test-ai.js (offline AI test harness)
+netlify.toml           publish dir, function routing, security headers
+netlify/functions/     api.js - serverless-http wrapper around server.js
 .env.example           All secrets to copy into .env
 ```
