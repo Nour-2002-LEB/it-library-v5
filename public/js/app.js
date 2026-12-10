@@ -21,6 +21,69 @@
   document.querySelectorAll('[data-go]').forEach(b =>
     b.addEventListener('click', () => location.href = b.dataset.go));
 
+  // ---------- brand logo (shield + NT + gold stud) ----------
+  const LOGO = `
+    <span class="logo">
+      <svg viewBox="0 0 44 50" aria-hidden="true">
+        <path d="M22 3.5 39.5 10v15.5c0 10.5-7.6 17.6-17.5 21-9.9-3.4-17.5-10.5-17.5-21V10z"
+              fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M14 19.5 10.5 24 14 28.5M30 19.5 33.5 24 30 28.5"
+              fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>
+        <text x="22" y="28.6" text-anchor="middle" font-size="12.5" font-weight="700"
+              letter-spacing=".5" fill="currentColor" font-family="Segoe UI, system-ui, sans-serif">NT</text>
+        <path d="M22 7.4 24.4 10.4 22 13.4 19.6 10.4z" fill="#d9b56a"/>
+      </svg>
+    </span>
+    <span class="brand-name">IT Library<small>V5</small></span>`;
+  document.querySelectorAll('.brand').forEach(b => { b.innerHTML = LOGO; });
+
+  // ---------- sales / early-access section (before the footer) ----------
+  const IC = {
+    book: 'M12 6.2C10.3 5 8 4.5 4 4.7v13c4-.2 6.3.3 8 1.5 1.7-1.2 4-1.7 8-1.5v-13c-4-.2-6.3.3-8 1.5zm0 1.6v11.4',
+    web: 'M3 5.5h18v13H3zM3 9.5h18M6 7.5h.01M8.5 7.5h.01M11 7.5h.01',
+    phone: 'M7.5 2.5h9v19h-9zM10.5 18.8h3',
+    layers: 'M12 3.2 3 7.6l9 4.4 9-4.4zM3 12.4l9 4.4 9-4.4M3 16.9l9 4.4 9-4.4',
+    file: 'M6.5 2.8h7.7L18.5 7v14.2H6.5zM14 2.8V7h4.5M9.2 11.5h5.6M9.2 15h5.6M9.2 18h3.4',
+  };
+  const ROWS = [
+    ['book', 'Courses', 'IT and CS, from the ground up'],
+    ['web', 'Web projects', 'Build it, then show it off'],
+    ['phone', 'Mobile projects', 'Hands-on builds for phones'],
+    ['layers', 'Full stack projects', 'Front to back, start to finish'],
+    ['file', 'Word and PowerPoint materials', 'Clean, ready to use'],
+  ];
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const SALES = `
+    <section class="sales">
+      <div class="sales-copy">
+        <span class="launch-badge">Launching December 2026</span>
+        <h2>Stop Watching Tutorials.<br>Start Building <span class="mint">Real Web and Mobile Projects.</span></h2>
+        <p class="lead">Courses, full stack projects and ready-made Word and PowerPoint materials,
+           all in one library for IT and CS students.</p>
+        <div class="sales-cta">
+          <button class="btn" data-go="/payment.html">Get Early Access &rarr;</button>
+          <span class="note">or DM <b>LIBRARY</b> on Instagram</span>
+        </div>
+        <div class="sales-tags">
+          <span class="tagpill">Courses</span>
+          <span class="tagpill">Web &amp; Mobile</span>
+          <span class="tagpill hot">Full Stack</span>
+          <span class="tagpill">Word &amp; PPT</span>
+        </div>
+      </div>
+      <aside class="panel">
+        <div class="panel-dots"><i></i><i></i><i></i></div>
+        <div class="panel-title">Inside the library</div>
+        ${ROWS.map(([ic, t, s]) => `<div class="srow">${svg(IC[ic])}<div><strong>${t}</strong><span>${s}</span></div></div>`).join('')}
+        <div class="panel-bar"><i></i></div>
+        <div class="panel-foot"><span>5 collections</span><span>opening soon</span></div>
+      </aside>
+    </section>`;
+  const foot = document.querySelector('footer');
+  if (foot) foot.insertAdjacentHTML('beforebegin', SALES);
+  document.querySelectorAll('[data-go]').forEach(b =>
+    b.addEventListener('click', () => location.href = b.dataset.go));
+
   // ---------- auth state in navbar ----------
   let me = null;
   fetch('/api/me').then(r => r.json()).then(u => {
@@ -142,6 +205,7 @@
   // ---------- page: AI chat ----------
   if (document.body.dataset.page === 'ai') {
     const log = $('#chatlog'), quota = $('#quota');
+    const turns = [];
     const refreshQuota = () => fetch('/api/ai/status').then(r => r.json()).then(s => {
       if (!s || s.error) { quota.textContent = 'Sign in to use the AI helper.'; return; }
       quota.textContent = s.subscribed ? 'Subscribed - unlimited questions'
@@ -149,9 +213,17 @@
     }).catch(() => {});
     refreshQuota();
 
-    const add = (who, text) => {
+    /* answer arrives HTML-escaped by the server, so only <pre>/<code> wrappers are added */
+    const unesc = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    const format = (t) => t
+      .replace(/```[a-z]*\n?([\s\S]*?)```/gi, (_, c) => `<pre>${c.replace(/^\n+|\n+$/g, '')}</pre>`)
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>');
+
+    const add = (who, text, html) => {
       const d = document.createElement('div');
-      d.className = 'msg ' + who; d.textContent = text;
+      d.className = 'msg ' + who;
+      if (html) d.innerHTML = html; else d.textContent = text;
       log.appendChild(d); log.scrollTop = log.scrollHeight;
     };
     $('#askForm').addEventListener('submit', async (e) => {
@@ -161,9 +233,10 @@
       add('user', q); $('#question').value = '';
       const box = $('#aiMsg'); box.innerHTML = '';
       try {
-        const { status, json } = await post('/api/ask', { question: q });
+        const { status, json } = await post('/api/ask', { question: q, history: turns.slice(-8) });
         if (status === 200) {
-          add('bot', json.answer);
+          add('bot', null, format(json.answer));
+          turns.push({ role: 'user', content: q }, { role: 'assistant', content: unesc(json.answer) });
           if (typeof json.remaining === 'number')
             quota.textContent = `Free questions left in this window: ${json.remaining} / 10`;
         } else if (status === 429) {

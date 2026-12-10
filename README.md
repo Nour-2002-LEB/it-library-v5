@@ -5,15 +5,17 @@ and ask an AI helper (Claude Haiku) that answers questions and fixes bugs in YOU
 builds projects for you.
 
 ## Pages
-| Page | Path | Background |
+Every page shares the shield/NT logo, the animated background layer (`js/bg.js`) and the
+early-access sales block that is mounted just above the footer.
+| Page | Path | Extra background layer |
 |---|---|---|
-| Home | `/` | white + light blue (dark: black + purple) |
-| Student sign-in (full name, email, phone) | `/signin.html` | plain |
-| Catalog - glassy nav tabs: Full Stack Web (HTML+CSS, HTML+CSS+JS, HTML+Bootstrap, React) / Mobile Apps (Flutter, Java+SQLite) / C# | `/catalog.html` | mirror hall |
-| Beginner hints + syntax cheat sheets (Java, JS, Python, C, C++, C#, Dart) | `/hints.html` | colonnade |
-| AI Helper chatbot | `/ai.html` | plain |
-| Pricing & payment record | `/payment.html` | plain |
-| Admin (payments + student requests) | `/admin.html` | plain |
+| Home | `/` | - (light: white + light blue, dark: navy + mint) |
+| Student sign-in (full name, email, phone) | `/signin.html` | - |
+| Catalog - glassy nav tabs: Full Stack Web (HTML+CSS, HTML+CSS+JS, HTML+Bootstrap, React) / Mobile Apps (Flutter, Java+SQLite) / C# | `/catalog.html` | mirror hall (faded) |
+| Beginner hints + syntax cheat sheets (Java, JS, Python, C, C++, C#, Dart) | `/hints.html` | colonnade (faded) |
+| AI Helper chatbot | `/ai.html` | - |
+| Pricing & payment record | `/payment.html` | - |
+| Admin (payments + student requests) | `/admin.html` | - |
 
 ## Setup
 1. `npm install`
@@ -30,14 +32,26 @@ builds projects for you.
 - Free students: **10 questions per rolling 5-hour window**; when used up the chatbot closes and
   shows the exact reopen time, or the student can pay for the subscription.
 - Admin approves a payment -> student gets unlimited AI for 30 days.
+- The last 8 chat turns are sent along with each question, so follow-ups like "still broken" work
+  (`AI_HISTORY_TURNS` in `.env` changes this).
+
+## Testing the AI without a key
+`npm run test:ai` runs `scripts/test-ai.js`, which boots the real Express app against
+`scripts/mock-supabase.js` (an in-memory stand-in for the Supabase REST API) and a stubbed Claude
+endpoint. It checks sign-in, quota counting, lockout and reopen time, subscription lift, that
+pasted HTML code survives to the model, and that provider failures turn into readable messages.
+No `.env` secrets and no live Supabase project are needed.
 
 ## Security
 - **API keys are server-only** (`.env`); the browser never sees the Anthropic or service-role keys.
   It talks only to our own `/api/*` routes. Inspect view shows plain client code but no secrets;
   run `npm install -D esbuild && npm run build` to ship minified JS if you want the browser
   files unreadable (note: honest minification, not real protection - see below).
-- **XSS**: all inputs are stripped of HTML tags on the server (`sanitize-html`) and HTML-encoded
-  on output; Helmet CSP blocks inline scripts (`script-src 'self'`).
+- **XSS**: stored/displayed inputs are stripped of HTML tags on the server (`sanitize-html`) and
+  HTML-encoded on output; AI answers are HTML-encoded before the chat bubble adds `<pre>`/`<code>`
+  wrappers. Questions and pasted code keep their angle brackets (a student debugging HTML must be
+  able to paste `<div>`), are length-capped, and never reach the page unescaped.
+  Helmet CSP blocks inline scripts (`script-src 'self'`).
 - **Rate limiting**: 120 req/15min per IP on `/api`, stricter on sign-in, admin login, and AI.
 - **Sessions**: HMAC-signed HttpOnly cookies, timing-safe admin password check.
 - **Supabase RLS**: tables are locked; only catalog reads are public, all writes go through the server.
@@ -48,8 +62,9 @@ builds projects for you.
 
 ## Structure
 ```
-server.js            Express app: security, Claude proxy, Supabase data layer
-supabase/schema.sql  Tables, RLS, seed data
-public/              HTML, css/style.css, js/app.js, js/admin.js, assets/ (backgrounds)
-.env.example         All secrets to copy into .env
+server.js              Express app: security, Claude proxy, Supabase data layer
+supabase/schema.sql    Tables, RLS, seed data
+public/                HTML, css/style.css, js/app.js, js/bg.js, js/admin.js, assets/ (backgrounds)
+scripts/               mock-supabase.js + test-ai.js (offline AI test harness)
+.env.example           All secrets to copy into .env
 ```

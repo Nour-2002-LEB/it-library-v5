@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "build": "esbuild public/js/app.js public/js/ai.js public/js/admin.js --minify --outdir=public/dist"
+    "test:ai": "node scripts/test-ai.js",
+    "build": "esbuild public/js/app.js public/js/bg.js public/js/admin.js --minify --outdir=public/dist"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

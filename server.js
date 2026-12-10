@@ -11,6 +11,17 @@ const PORT = process.env.PORT || 3000;
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const FREE_LIMIT = Number(process.env.AI_FREE_LIMIT || 10);
 const LOCKOUT_HOURS = Number(process.env.AI_LOCKOUT_HOURS || 5);
+const HISTORY_TURNS = Number(process.env.AI_HISTORY_TURNS || 8);
+
+const PROVIDER_ERRORS = {
+  401: 'The AI key was rejected. The site owner must fix ANTHROPIC_API_KEY in .env.',
+  403: 'This AI key is not allowed to use the configured model.',
+  404: `The configured AI model was not found (ANTHROPIC_MODEL = ${process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5'}).`,
+  429: 'The AI provider is rate limited right now, try again in a minute.',
+  500: 'The AI provider had a server error, try again in a minute.',
+  503: 'The AI provider is overloaded, try again in a minute.',
+  529: 'The AI provider is overloaded, try again in a minute.',
+};
 
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   console.warn('[warn] Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env');
@@ -167,9 +178,12 @@ Rules:
 - You must NEVER write complete projects or full course assignments for a student. If asked to build a project from scratch, politely refuse, explain that the library sells ready projects instead, and suggest the catalog page.
 - Keep answers short, practical, with small code snippets when useful.`;
 
+// Text for the AI path keeps HTML/CSS code intact: length-capped here, escaped on output.
+const plain = (v) => String(v ?? '').slice(0, 4000);
+
 app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
-  const question = clean(req.body.question);
-  if (!question) return res.status(400).json({ error: 'Type a question first.' });
+  const question = plain(req.body.question);
+  if (!question.trim()) return res.status(400).json({ error: 'Type a question first.' });
 
   // 1) Subscription / quota check: free students get AI_FREE_LIMIT questions per rolling LOCKOUT_HOURS window
   let subscribed = req.student.ai_subscribed &&
@@ -186,7 +200,7 @@ app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
       const { data: last } = await supabase.from('ai_usage')
         .select('created_at').eq('student_id', req.student.id)
         .gte('created_at', windowStart.toISOString()).order('created_at').limit(1).maybeSingle();
-      const unlock = new Date((last?.created_at || Date.now()) + LOCKOUT_HOURS * 3600 * 1000);
+      const unlock = new Date(new Date(last?.created_at || Date.now()).getTime() + LOCKOUT_HOURS * 3600 * 1000);
       return res.status(429).json({
         locked: true, used, limit: FREE_LIMIT,
         message: `You used all ${FREE_LIMIT} free questions. Pay for the AI subscription to continue, or the chatbot reopens at ${unlock.toLocaleString()}.`,
@@ -198,7 +212,13 @@ app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
     return res.status(500).json({ error: 'AI is not configured yet (missing ANTHROPIC_API_KEY in .env).' });
   }
 
-  // 2) Ask Claude - key stays on the server only
+  // 2) Prior turns give the model context for follow-up questions
+  const history = (Array.isArray(req.body.history) ? req.body.history : [])
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && String(m.content).trim())
+    .slice(-HISTORY_TURNS)
+    .map(m => ({ role: m.role, content: plain(m.content) }));
+
+  // 3) Ask Claude - key stays on the server only
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -211,25 +231,27 @@ app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
         model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
         max_tokens: 1024,
         system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: question }],
+        messages: [...history, { role: 'user', content: question }],
         temperature: 0.4,
       }),
+      signal: AbortSignal.timeout(30000),
     });
     if (!r.ok) {
-      const t = await r.text();
-      console.error('Claude error', r.status, t.slice(0, 300));
-      return res.status(502).json({ error: 'The AI service is busy, try again in a minute.' });
+      const body = await r.text();
+      console.error('Claude error', r.status, body.slice(0, 300));
+      return res.status(502).json({ error: PROVIDER_ERRORS[r.status] || 'The AI service is busy, try again in a minute.' });
     }
     const json = await r.json();
     const answer = (json.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n') || 'No answer returned.';
 
-    // 3) Log usage for the quota
+    // 4) Log usage for the quota
     await supabase.from('ai_usage').insert({ student_id: req.student.id, question: question.slice(0, 500) });
     const remaining = subscribed ? null : FREE_LIMIT - used - 1;
     res.json({ answer: enc(answer), remaining, subscribed });
   } catch (e) {
-    console.error(e);
-    res.status(502).json({ error: 'Could not reach the AI service.' });
+    console.error(e.name === 'TimeoutError' ? 'Claude request timed out' : e);
+    res.status(502).json({ error: e.name === 'TimeoutError'
+      ? 'The AI took too long to answer, try again.' : 'Could not reach the AI service.' });
   }
 });
 
@@ -295,4 +317,8 @@ app.post('/api/admin/requests/:id/status', requireAdmin, async (req, res) => {
 
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 
-app.listen(PORT, () => console.log(`IT Library V5 running at http://localhost:${PORT}`));
+module.exports = app;
+
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`IT Library V5 running at http://localhost:${PORT}`));
+}
