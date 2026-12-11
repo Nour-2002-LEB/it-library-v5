@@ -1,7 +1,8 @@
 /* Cinematic animated background: drifting glow orbs + fine particle drift.
    Painted behind all content; never intercepts clicks. */
 (() => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    localStorage.getItem('v5-motion') === 'reduce';
   const canvas = document.createElement('canvas');
   canvas.id = 'bgfx';
   canvas.setAttribute('aria-hidden', 'true');

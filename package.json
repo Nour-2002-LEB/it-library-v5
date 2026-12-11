@@ -6,8 +6,11 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "dev:mock": "node scripts/dev-mock.js",
     "test:ai": "node scripts/test-ai.js",
-    "build": "esbuild public/js/app.js public/js/bg.js public/js/admin.js --minify --outdir=public/dist"
+    "test:site": "node scripts/test-site.js",
+    "test": "node scripts/test-ai.js && node scripts/test-site.js",
+    "build": "esbuild public/js/app.js public/js/bg.js public/js/admin.js public/js/footer.js public/js/nav.js --minify --outdir=public/dist"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

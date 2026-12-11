@@ -6,15 +6,22 @@ function createStore(seed = {}) {
   const tables = {};
   let nextId = 1;
   const ensure = (t) => (tables[t] ||= []);
+  const DEFAULTS = {
+    students: { ai_subscribed: false },
+    payments: { status: 'pending' },
+    requests: { status: 'new' },
+    courses: { level: 'beginner' },
+    projects: { level: 'beginner' },
+  };
   for (const [t, rows] of Object.entries(seed)) {
     ensure(t);
-    for (const r of rows) tables[t].push({ id: nextId++, ...r });
+    for (const r of rows) tables[t].push({ id: nextId++, ...DEFAULTS[t], ...r });
   }
   return {
     tables,
     rows: (t) => ensure(t),
     insert(t, values) {
-      const row = { id: nextId++, created_at: new Date().toISOString(), ...values };
+      const row = { id: nextId++, created_at: new Date().toISOString(), ...DEFAULTS[t], ...values };
       ensure(t).push(row);
       return row;
     },
@@ -56,10 +63,50 @@ function apply(rows, spec) {
   return out.slice(spec.offset, spec.offset + spec.limit);
 }
 
-function pick(row, select) {
+// Split a PostgREST select list on top-level commas only, so
+// "students(full_name, email)" survives as one token.
+function splitTop(select) {
+  const out = [];
+  let depth = 0, cur = '';
+  for (const ch of select) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+const EMBED = /^(\w+)\((.+)\)$/;
+
+function embed(row, rel, inner, store) {
+  if (!store) return null;
+  const fk = Object.keys(row).find((k) => {
+    if (!k.endsWith('_id') || row[k] === null || row[k] === undefined) return false;
+    const base = k.slice(0, -3);
+    return rel === base || rel === `${base}s` || rel.startsWith(base);
+  });
+  if (!fk) return null;
+  const hits = store.rows(rel).filter(r => String(r.id) === String(row[fk]));
+  if (!hits.length) return null;
+  const mapped = hits.map(r => pick(r, inner, store));
+  return mapped.length === 1 ? mapped[0] : mapped;
+}
+
+function pick(row, select, store) {
   if (!select || select === '*' || row === undefined) return row;
-  const cols = select.split(',').map(c => c.trim().split(':').pop());
-  return Object.fromEntries(cols.map(c => [c, row[c]]));
+  const out = {};
+  for (const token of splitTop(select)) {
+    if (token === '*') Object.assign(out, row);
+    else if (EMBED.test(token)) {
+      const [, rel, inner] = token.match(EMBED);
+      out[rel] = embed(row, rel, inner, store);
+    } else {
+      const col = token.split(':').pop();
+      out[col] = row[col];
+    }
+  }
+  return out;
 }
 
 const wantsObject = (req) => (req.headers.accept || '').includes('pgrst.object');
@@ -79,8 +126,6 @@ function startMockSupabase(port = 0) {
     req.on('end', () => {
       const all = store.rows(spec.table);
       const matched = apply(all, spec);
-      // Mark matches so PATCH updates only the filtered rows.
-      all.forEach(r => { r.__match = matched.includes(r); });
       const rep = (req.headers.prefer || '').includes('return=representation');
       const send = (code, payload, extra = {}) => {
         res.writeHead(code, { 'Content-Type': 'application/json', ...extra });
@@ -88,7 +133,7 @@ function startMockSupabase(port = 0) {
       };
 
       if (req.method === 'GET' || req.method === 'HEAD') {
-        const rows = matched.map(r => pick(r, spec.select));
+        const rows = matched.map(r => pick(r, spec.select, store));
         const range = `${spec.offset}-${spec.offset + Math.max(rows.length - 1, 0)}/${matched.length}`;
         if (req.method === 'HEAD') return send(200, undefined, { 'Content-Range': range });
         if (wantsObject(req)) {
@@ -101,15 +146,23 @@ function startMockSupabase(port = 0) {
       if (req.method === 'POST') {
         const values = Array.isArray(JSON.parse(body || 'null')) ? JSON.parse(body) : [JSON.parse(body || '{}')];
         const rows = values.map(v => store.insert(spec.table, v));
-        all.forEach(r => { r.__match = false; });
-        return send(201, rep ? (wantsObject(req) ? pick(rows[0], spec.select) : rows.map(r => pick(r, spec.select))) : undefined);
+        return send(201, rep ? (wantsObject(req) ? pick(rows[0], spec.select, store) : rows.map(r => pick(r, spec.select, store))) : undefined);
       }
 
       if (req.method === 'PATCH') {
         const patch = JSON.parse(body || '{}');
-        const updated = matched.map(r => Object.assign(r, patch)).map(r => pick(r, spec.select));
-        all.forEach(r => { r.__match = false; });
-        return send(204, rep ? (wantsObject(req) ? updated[0] : updated) : undefined);
+        const updated = matched.map(r => Object.assign(r, patch)).map(r => pick(r, spec.select, store));
+        if (!rep) return send(204);
+        return send(200, wantsObject(req) ? (updated[0] || null) : updated);
+      }
+
+      if (req.method === 'DELETE') {
+        const removed = matched.map(r => pick(r, spec.select, store));
+        const keep = all.filter(r => !matched.includes(r));
+        all.length = 0;
+        all.push(...keep);
+        if (!rep) return send(204);
+        return send(200, wantsObject(req) ? (removed[0] || null) : removed);
       }
 
       send(405, { message: 'method not allowed' });

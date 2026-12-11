@@ -5,13 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Admin - IT Library V5</title>
 <link rel="stylesheet" href="/css/style.css">
+<script src="/js/nav.js" defer></script>
 <script src="/js/admin.js" defer></script>
 <script src="/js/bg.js" defer></script>
+<script src="/js/footer.js" defer></script>
 </head>
 <body data-page="admin">
 <header class="topbar">
   <span class="brand">IT Library <small>Admin</small></span>
   <nav>
+    <a class="link" href="#pay">Payments</a>
+    <a class="link" href="#msg">Messages</a>
+    <a class="link" href="#content">Library content</a>
+    <a class="link" href="/">Home</a>
     <button class="link" id="themeBtn" type="button">Dark mode</button>
   </nav>
 </header>
@@ -26,13 +32,78 @@
   </form>
 
   <div id="dash" hidden>
-    <section class="card">
+    <div class="admin-bar">
+      <span id="adminSum" class="muted">Loading...</span>
+      <button class="btn ghost" id="refreshBtn" type="button">Refresh</button>
+    </div>
+
+    <section class="card" id="pay">
       <h3>Payments received</h3>
-      <div style="overflow-x:auto"><table id="payTable"></table></div>
+      <p class="muted">What students say they paid. Approve once the money is in your wallet or bank.</p>
+      <div class="chips" id="payFilter">
+        <button class="chip active" data-pf="all" type="button">All</button>
+        <button class="chip" data-pf="pending" type="button">Pending</button>
+        <button class="chip" data-pf="course" type="button">Courses</button>
+        <button class="chip" data-pf="project" type="button">Projects</button>
+        <button class="chip" data-pf="ai-subscription" type="button">AI subscription</button>
+      </div>
+      <div class="tbl-wrap"><table id="payTable"></table></div>
     </section>
-    <section class="card">
-      <h3>Student requests (new courses &amp; projects)</h3>
-      <div style="overflow-x:auto"><table id="reqTable"></table></div>
+    <section class="card" id="msg">
+      <h3>Messages &amp; requests</h3>
+      <p class="muted">What students asked the library to prepare. Set the status as you work on it.</p>
+      <div class="tbl-wrap"><table id="reqTable"></table></div>
+    </section>
+
+    <section class="card" id="content">
+      <h3>Library content</h3>
+      <p class="muted">Add, change or remove what students see in the catalog. Saving applies straight away.</p>
+      <div class="tabs" id="catTabs">
+        <button class="tab active" data-ck="courses" type="button">Courses</button>
+        <button class="tab" data-ck="projects" type="button">Projects</button>
+      </div>
+      <div class="tbl-wrap"><table id="catTable"></table></div>
+      <button class="btn" id="catNew" type="button" style="margin-top:16px">Add entry</button>
+
+      <form id="catForm" hidden style="margin-top:18px">
+        <div class="grid">
+          <div>
+            <label for="fTrack">Track</label>
+            <select id="fTrack">
+              <option value="fullstack">Full Stack Web</option>
+              <option value="mobile">Mobile Apps</option>
+              <option value="csharp">C#</option>
+            </select>
+          </div>
+          <div>
+            <label for="fStack">Stack</label>
+            <select id="fStack"></select>
+          </div>
+        </div>
+        <label for="fTitle">Title</label>
+        <input id="fTitle" required maxlength="120">
+        <div class="grid">
+          <div>
+            <label for="fLevel">Level</label>
+            <select id="fLevel">
+              <option value="beginner">beginner</option>
+              <option value="intermediate">intermediate</option>
+              <option value="advanced">advanced</option>
+            </select>
+          </div>
+          <div>
+            <label for="fPrice">Price (USD)</label>
+            <input id="fPrice" type="number" min="0" step="0.01" required>
+          </div>
+        </div>
+        <label for="fDesc">Description</label>
+        <input id="fDesc" maxlength="200">
+        <div style="margin-top:14px">
+          <button class="btn" type="submit" id="catSave">Save</button>
+          <button class="btn" type="button" id="catCancel" style="margin-left:8px">Cancel</button>
+        </div>
+      </form>
+      <div id="catMsg"></div>
     </section>
   </div>
 </main>

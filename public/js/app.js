@@ -75,8 +75,7 @@
         <div class="panel-dots"><i></i><i></i><i></i></div>
         <div class="panel-title">Inside the library</div>
         ${ROWS.map(([ic, t, s]) => `<div class="srow">${svg(IC[ic])}<div><strong>${t}</strong><span>${s}</span></div></div>`).join('')}
-        <div class="panel-bar"><i></i></div>
-        <div class="panel-foot"><span>5 collections</span><span>opening soon</span></div>
+        <div class="panel-foot"><span>5 collections</span></div>
       </aside>
     </section>`;
   const foot = document.querySelector('footer');
@@ -84,9 +83,15 @@
   document.querySelectorAll('[data-go]').forEach(b =>
     b.addEventListener('click', () => location.href = b.dataset.go));
 
+  document.querySelectorAll('.topbar a.link').forEach(a => {
+    const href = a.getAttribute('href');
+    const here = location.pathname.replace(/\/index\.html$/, '/');
+    if (href === here || (href === '/' && here === '/')) a.classList.add('active');
+  });
+
   // ---------- auth state in navbar ----------
   let me = null;
-  fetch('/api/me').then(r => r.json()).then(u => {
+  const meReady = fetch('/api/me').then(r => r.json()).then(u => {
     me = u;
     if (u) {
       const w = $('#who'); if (w) w.textContent = u.fullName;
@@ -94,7 +99,8 @@
         e.preventDefault(); fetch('/api/signout', { method: 'POST' }).then(() => location.reload());
       }; }
     }
-  }).catch(() => {});
+    return u;
+  }).catch(() => null);
 
   const needSignIn = (msgBox) => {
     if (me) return true;
@@ -248,6 +254,104 @@
         }
       } catch { add('bot', 'Network error - is the server running?'); }
       btn.disabled = false;
+    });
+  }
+
+  // ---------- page: dashboard ----------
+  if (document.body.dataset.page === 'dashboard') {
+    const money = (n) => '$' + Number(n || 0).toFixed(2);
+    const day = (d) => (d ? new Date(d).toLocaleDateString() : '-');
+    const json = (url) => fetch(url).then(r => r.json()).catch(() => ({}));
+
+    meReady.then(async (u) => {
+      if (!u) { $('#dashGuest').hidden = false; return; }
+      $('#dashBody').hidden = false;
+      $('#dashName').textContent = u.fullName;
+      $('#dashEmail').textContent = u.email;
+      $('#dashPhone').textContent = u.phone || 'no phone saved';
+      $('#dashJoined').textContent = day(u.joinedAt);
+      $('#pfName').value = u.fullName;
+      $('#pfPhone').value = u.phone || '';
+      $('#pfEmail').value = u.email;
+
+      const badge = $('#dashPlan');
+      badge.textContent = u.aiSubscribed
+        ? `AI member${u.subscriptionUntil ? ' - until ' + day(u.subscriptionUntil) : ''}`
+        : 'Free plan - 10 AI questions every 5 hours';
+      badge.classList.add(u.aiSubscribed ? 'on' : 'off');
+
+      const [pay, req, ai, cat] = await Promise.all([
+        json('/api/me/payments'), json('/api/me/requests'), json('/api/ai/status'), json('/api/catalog'),
+      ]);
+      const payments = pay.payments || [], requests = req.requests || [];
+      const spent = payments.filter(p => p.status === 'approved').reduce((s, p) => s + Number(p.amount || 0), 0);
+
+      $('#dashStats').innerHTML = [
+        ['AI questions left', ai.subscribed ? 'Unlimited' : `${ai.remaining ?? 0} / ${ai.limit ?? 10}`, '/ai.html'],
+        ['Spent on the library', money(spent), '/payment.html'],
+        ['Payments recorded', String(payments.length), '/payment.html'],
+        ['Requests in progress', `${requests.filter(r => r.status !== 'delivered').length} of ${requests.length}`, '/catalog.html'],
+        ['Library size', `${(cat.courses || []).length} courses, ${(cat.projects || []).length} projects`, '/catalog.html'],
+      ].map(([t, v, href]) => `<a class="stat" href="${href}"><span>${t}</span><strong>${esc(v)}</strong></a>`).join('');
+
+      $('#dashPayments').innerHTML = payments.length
+        ? `<tr><th>Date</th><th>Item</th><th>Amount</th><th>Method</th><th>Ref</th><th>Status</th></tr>` +
+          payments.map(p => `<tr>
+            <td data-label="Date">${day(p.created_at)}</td>
+            <td data-label="Item">${esc(p.item || p.plan)}</td>
+            <td data-label="Amount">${money(p.amount)}</td>
+            <td data-label="Method">${esc(p.method)}</td>
+            <td data-label="Ref">${esc(p.reference)}</td>
+            <td data-label="Status" class="status-${esc(p.status)}">${esc(p.status)}</td>
+          </tr>`).join('')
+        : '<tr><td class="muted">No payments yet. Pick something from the catalog.</td></tr>';
+
+      $('#dashRequests').innerHTML = requests.length
+        ? requests.map(r => `<div class="req-row">
+            <span class="badge">${esc(r.kind)}</span>
+            <div><strong>${esc(r.title)}</strong>
+              <p class="muted">${esc(r.details || '')}</p></div>
+            <span class="req-status s-${esc(r.status)}">${esc(r.status.replace('_', ' '))}</span>
+          </div>`).join('')
+        : '<p class="muted">No requests yet. Ask for a course or project from the catalog page.</p>';
+    });
+
+    $('#profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const box = $('#pfMsg');
+      const r = await fetch('/api/me', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName: $('#pfName').value, phone: $('#pfPhone').value }),
+      });
+      const status = r.status;
+      const d = await r.json().catch(() => ({}));
+      box.innerHTML = status === 200
+        ? '<div class="notice ok">Profile saved.</div>'
+        : `<div class="notice err">${esc(d.error || 'Could not save')}</div>`;
+      if (status === 200) {
+        $('#dashName').textContent = d.student.fullName;
+        $('#dashPhone').textContent = d.student.phone;
+        $('#who').textContent = d.student.fullName;
+      }
+    });
+
+    const seg = document.querySelectorAll('#setTheme button');
+    const paintSeg = () => seg.forEach(b => b.classList.toggle('on', b.dataset.theme === document.documentElement.dataset.theme));
+    seg.forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.theme !== document.documentElement.dataset.theme) flipTheme();
+      paintSeg();
+    }));
+    paintSeg();
+
+    const motion = $('#setMotion');
+    motion.checked = localStorage.getItem('v5-motion') === 'reduce';
+    motion.addEventListener('change', () => {
+      localStorage.setItem('v5-motion', motion.checked ? 'reduce' : 'full');
+      location.reload();
+    });
+
+    $('#signOutBtn').addEventListener('click', () => {
+      fetch('/api/signout', { method: 'POST' }).then(() => location.href = '/');
     });
   }
 

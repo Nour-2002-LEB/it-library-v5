@@ -122,9 +122,41 @@ app.post('/api/signin', authLimiter, async (req, res) => {
   res.json({ ok: true, student: { fullName: enc(st.full_name), email: enc(st.email), aiSubscribed: st.ai_subscribed } });
 });
 
+const activeSub = (st) => !!st.ai_subscribed &&
+  (!st.subscription_until || new Date(st.subscription_until) > new Date());
+
 app.get('/api/me', async (req, res) => {
   const st = await student(req);
-  res.json(st ? { fullName: enc(st.full_name), email: enc(st.email), aiSubscribed: st.ai_subscribed } : null);
+  res.json(st ? {
+    fullName: enc(st.full_name), email: enc(st.email), phone: enc(st.phone),
+    aiSubscribed: activeSub(st), subscriptionUntil: st.subscription_until || null,
+    joinedAt: st.created_at || null,
+  } : null);
+});
+
+app.patch('/api/me', requireStudent, async (req, res) => {
+  const fullName = clean(req.body.fullName), phone = clean(req.body.phone);
+  if (!fullName || !/^[+0-9 -]{7,15}$/.test(phone)) {
+    return res.status(400).json({ error: 'Check your full name and phone number.' });
+  }
+  const { data, error } = await supabase.from('students')
+    .update({ full_name: fullName, phone }).eq('id', req.student.id).select().single();
+  if (error || !data) return res.status(500).json({ error: 'Could not save your details.' });
+  res.json({ ok: true, student: { fullName: enc(data.full_name), email: enc(data.email), phone: enc(data.phone) } });
+});
+
+app.get('/api/me/payments', requireStudent, async (req, res) => {
+  const { data } = await supabase.from('payments')
+    .select('id, plan, item, amount, method, reference, status, created_at')
+    .eq('student_id', req.student.id).order('created_at', { ascending: false });
+  res.json({ payments: data || [] });
+});
+
+app.get('/api/me/requests', requireStudent, async (req, res) => {
+  const { data } = await supabase.from('requests')
+    .select('id, kind, stack, title, details, status, created_at')
+    .eq('student_id', req.student.id).order('created_at', { ascending: false });
+  res.json({ requests: data || [] });
 });
 
 app.post('/api/signout', (req, res) => {
@@ -256,9 +288,7 @@ app.post('/api/ask', aiLimiter, requireStudent, async (req, res) => {
 });
 
 app.get('/api/ai/status', requireStudent, async (req, res) => {
-  const subscribed = req.student.ai_subscribed &&
-    (!req.student.subscription_until || new Date(req.student.subscription_until) > new Date());
-  if (subscribed) return res.json({ subscribed: true, remaining: Infinity });
+  if (activeSub(req.student)) return res.json({ subscribed: true, remaining: Infinity });
   const windowStart = new Date(Date.now() - LOCKOUT_HOURS * 3600 * 1000);
   const { count } = await supabase.from('ai_usage')
     .select('*', { count: 'exact', head: true })
@@ -312,6 +342,56 @@ app.post('/api/admin/requests/:id/status', requireAdmin, async (req, res) => {
   const status = clean(req.body.status);
   if (!['new', 'in_progress', 'delivered'].includes(status)) return res.status(400).json({ error: 'Bad status.' });
   await supabase.from('requests').update({ status }).eq('id', req.params.id);
+  res.json({ ok: true });
+});
+
+// ---- Library content: courses and projects, edited from the admin page ----
+const catalogTable = (kind) => (kind === 'courses' || kind === 'projects' ? kind : null);
+
+function catalogValues(body) {
+  const v = {
+    track: clean(body.track), stack: clean(body.stack), title: clean(body.title),
+    level: clean(body.level) || 'beginner', price: Number(body.price), description: clean(body.description),
+  };
+  if (!v.track || !v.stack || !v.title) return { error: 'Track, stack and title are required.' };
+  if (!Number.isFinite(v.price) || v.price < 0) return { error: 'Price must be a number of 0 or more.' };
+  return { values: v };
+}
+
+app.get('/api/admin/catalog', requireAdmin, async (req, res) => {
+  const [courses, projects] = await Promise.all([
+    supabase.from('courses').select('*').order('track').order('title'),
+    supabase.from('projects').select('*').order('track').order('title'),
+  ]);
+  res.json({ courses: courses.data || [], projects: projects.data || [] });
+});
+
+app.post('/api/admin/catalog/:kind', requireAdmin, async (req, res) => {
+  const table = catalogTable(req.params.kind);
+  if (!table) return res.status(404).json({ error: 'Unknown list.' });
+  const { values, error } = catalogValues(req.body);
+  if (error) return res.status(400).json({ error });
+  const { data, error: dbError } = await supabase.from(table).insert(values).select().single();
+  if (dbError) return res.status(500).json({ error: 'Could not save the entry.' });
+  res.json({ ok: true, item: data });
+});
+
+app.patch('/api/admin/catalog/:kind/:id', requireAdmin, async (req, res) => {
+  const table = catalogTable(req.params.kind);
+  if (!table) return res.status(404).json({ error: 'Unknown list.' });
+  const { values, error } = catalogValues(req.body);
+  if (error) return res.status(400).json({ error });
+  const { data, error: dbError } = await supabase.from(table).update(values).eq('id', req.params.id).select().single();
+  if (dbError || !data) return res.status(404).json({ error: 'Entry not found.' });
+  res.json({ ok: true, item: data });
+});
+
+app.delete('/api/admin/catalog/:kind/:id', requireAdmin, async (req, res) => {
+  const table = catalogTable(req.params.kind);
+  if (!table) return res.status(404).json({ error: 'Unknown list.' });
+  const { data, error } = await supabase.from(table).delete().eq('id', req.params.id).select();
+  if (error) return res.status(500).json({ error: 'Could not delete the entry.' });
+  if (!data || !data.length) return res.status(404).json({ error: 'Entry not found.' });
   res.json({ ok: true });
 });
 

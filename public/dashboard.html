@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Dashboard - IT Library V5</title>
+<link rel="stylesheet" href="/css/style.css">
+<script src="/js/nav.js" defer></script>
+<script src="/js/app.js" defer></script>
+<script src="/js/bg.js" defer></script>
+<script src="/js/footer.js" defer></script>
+</head>
+<body data-page="dashboard">
+<header class="topbar">
+  <span class="brand">IT Library <small>V5</small></span>
+  <nav>
+    <a class="link active" href="/dashboard.html">Dashboard</a>
+    <a class="link" href="/">Home</a>
+    <a class="link" href="/catalog.html">Courses &amp; Projects</a>
+    <a class="link" href="/hints.html">Beginner Hints</a>
+    <a class="link" href="/ai.html">AI Helper</a>
+    <a class="link" href="/payment.html">Pricing</a>
+    <span id="who"></span>
+    <a class="link" href="/signin.html" id="authLink">Sign in</a>
+    <button class="link" id="themeBtn" type="button">Dark mode</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="card" id="dashGuest" hidden>
+    <h2>Sign in to open your dashboard</h2>
+    <p class="muted">Your dashboard shows your payments, the courses and projects you asked for,
+       and how many free AI questions you have left. It is tied to your sign-in, so nothing is
+       visible until you sign in.</p>
+    <button class="btn" data-go="/signin.html" type="button">Sign in</button>
+  </section>
+
+  <div id="dashBody" hidden>
+    <section class="card dash-head">
+      <span class="dash-avatar" aria-hidden="true">
+        <svg viewBox="0 0 44 50">
+          <path d="M22 3.5 39.5 10v15.5c0 10.5-7.6 17.6-17.5 21-9.9-3.4-17.5-10.5-17.5-21V10z"
+                fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+          <text x="22" y="28.6" text-anchor="middle" font-size="12.5" font-weight="700"
+                letter-spacing=".5" fill="currentColor" font-family="Segoe UI, system-ui, sans-serif">NT</text>
+        </svg>
+      </span>
+      <div class="dash-hello">
+        <h2>Welcome back, <span id="dashName"></span></h2>
+        <p class="muted"><span id="dashEmail"></span> &middot; <span id="dashPhone"></span></p>
+        <p class="muted">Member since <span id="dashJoined"></span></p>
+        <span class="plan-badge" id="dashPlan"></span>
+      </div>
+      <div class="dash-actions">
+        <button class="btn" data-go="/catalog.html" type="button">Browse library</button>
+        <button class="btn" data-go="/ai.html" type="button">Ask the AI</button>
+        <button class="btn" data-go="/payment.html" type="button">Pay for an item</button>
+      </div>
+    </section>
+
+    <section class="stats" id="dashStats"></section>
+
+    <div class="dash-grid">
+      <section class="card">
+        <h3>My payments</h3>
+        <p class="muted">Every payment you recorded. It turns <b>approved</b> once the admin checks it.</p>
+        <div class="tbl-wrap"><table class="dash-table" id="dashPayments"></table></div>
+      </section>
+
+      <section class="card">
+        <h3>My requests</h3>
+        <p class="muted">Courses and projects you asked the library to prepare.</p>
+        <div id="dashRequests"></div>
+      </section>
+
+      <section class="card">
+        <h3>Profile</h3>
+        <form id="profileForm">
+          <label for="pfName">Full name</label>
+          <input id="pfName" maxlength="80" required>
+          <label for="pfPhone">Phone</label>
+          <input id="pfPhone" maxlength="15" required>
+          <label for="pfEmail">Email (sign-in identity, cannot be changed here)</label>
+          <input id="pfEmail" readonly>
+          <button class="btn" type="submit">Save profile</button>
+          <div id="pfMsg"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h3>Appearance &amp; settings</h3>
+        <p class="muted">Theme</p>
+        <div class="seg" id="setTheme">
+          <button type="button" data-theme="light">Light</button>
+          <button type="button" data-theme="dark">Dark</button>
+        </div>
+        <label class="switch"><input type="checkbox" id="setMotion"> Reduce motion (stops the animated background)</label>
+        <p class="muted">Your orders and questions stay on this site. We keep only your name, email and phone
+           to contact you about a purchase - no card numbers are ever stored.</p>
+        <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>
+        <div id="setMsg"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>IT Library V5 - built for students, by a student.</footer>
+</body>
+</html>
