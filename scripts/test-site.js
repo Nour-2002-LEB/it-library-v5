@@ -345,6 +345,23 @@ await check('the Inside the library rows link to real pages', async () => {
   }
 });
 
+await check('the download links are closed to guests and open to students', async () => {
+  const guest = await call('GET', '/api/docs/links', undefined, 'none');
+  assert.strictEqual(guest.status, 401, 'a guest was handed the download links');
+
+  const r = await call('GET', '/api/docs/links');
+  assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  const keys = Object.keys(r.json.links);
+  assert.strictEqual(keys.length, 12, `expected 12 apps, got ${keys.length}`);
+  assert.ok(keys.every(k => /^https:\/\/[^"'\s]+$/.test(r.json.links[k])), 'a link is not a plain https URL');
+  assert.match(r.json.pack, /^https:\/\//);
+
+  const docs = fs.readFileSync(path.join(publicDir, 'docs.html'), 'utf8');
+  const buttons = [...docs.matchAll(/data-dl="(\w+)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(buttons.sort(), keys.slice().sort(), 'cards and server links disagree');
+  assert.ok(!/data-dl="[^"]+"[^>]*href="https/.test(docs), 'guest HTML already exposes a Microsoft URL');
+});
+
 await check('the admin inbox can be driven from a phone', async () => {
   const html = fs.readFileSync(path.join(publicDir, 'admin.html'), 'utf8');
   for (const id of ['id="pay"', 'id="msg"', 'id="content"', 'id="refreshBtn"', 'id="adminSum"', 'id="payFilter"']) {

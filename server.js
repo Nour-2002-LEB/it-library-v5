@@ -159,6 +159,23 @@ app.get('/api/me/requests', requireStudent, async (req, res) => {
   res.json({ requests: data || [] });
 });
 
+const DOC_LINKS = {
+  Word: 'https://www.microsoft.com/en-us/microsoft-365/word',
+  Excel: 'https://www.microsoft.com/en-us/microsoft-365/excel',
+  PowerPoint: 'https://www.microsoft.com/en-us/microsoft-365/powerpoint',
+  Outlook: 'https://www.microsoft.com/en-us/microsoft-365/outlook',
+  OneNote: 'https://www.microsoft.com/en-us/microsoft-365/onenote',
+  Teams: 'https://www.microsoft.com/en-us/microsoft-teams/download-app',
+  OneDrive: 'https://www.microsoft.com/en-us/microsoft-365/onedrive/download',
+  Forms: 'https://forms.cloud.microsoft/',
+  Sway: 'https://sway.cloud.microsoft/',
+  Access: 'https://www.microsoft.com/en-us/microsoft-365/access',
+  Publisher: 'https://www.microsoft.com/en-us/microsoft-365/publisher',
+  Copilot: 'https://copilot.com/',
+};
+
+app.get('/api/docs/links', requireStudent, (req, res) => res.json({ links: DOC_LINKS, pack: 'https://setup.office.com/' }));
+
 app.post('/api/signout', (req, res) => {
   res.setHeader('Set-Cookie', 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
   res.json({ ok: true });

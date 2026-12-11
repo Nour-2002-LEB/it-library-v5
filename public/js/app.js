@@ -227,6 +227,28 @@
     });
   }
 
+  // ---------- page: microsoft 360 materials ----------
+  if (document.body.dataset.page === 'docs') {
+    const hint = $('#dlHint');
+    fetch('/api/docs/links').then((r) => r.status === 200 ? r.json() : null).then((d) => {
+      if (!d) return;                                   // guests keep the sign-in links
+      document.querySelectorAll('[data-dl]').forEach((a) => {
+        const url = (d.links || {})[a.dataset.dl];
+        if (!url) return;
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = 'Download ' + a.dataset.dl;
+        a.classList.add('unlocked');
+      });
+      const pack = $('#dlPack');
+      if (pack && d.pack) {
+        pack.href = d.pack; pack.target = '_blank'; pack.rel = 'noopener noreferrer';
+        pack.textContent = 'Install Microsoft 365';
+        pack.classList.add('unlocked');
+      }
+      if (hint) hint.textContent = 'Unlocked - each button opens Microsoft\'s own page for that app.';
+    }).catch(() => {});
+  }
+
   // ---------- page: AI chat ----------
   if (document.body.dataset.page === 'ai') {
     const log = $('#chatlog'), quota = $('#quota');

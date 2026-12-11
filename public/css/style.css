@@ -460,6 +460,10 @@ button.btn.ghost:hover { color: var(--accent); border-color: var(--accent); }
 }
 .app-card h3 { margin: 0 0 6px; font-size: 1.02rem; }
 .app-card p { margin: 0; color: var(--muted); font-size: .87rem; }
+a.btn { text-decoration: none; display: inline-block; }
+.app-card .dl { margin-top: 14px; padding: 9px 16px; font-size: .84rem; }
+.dl.unlocked::before { content: "\2193\00a0\00a0"; font-weight: 700; }
+.dl-hint { margin-top: 12px; font-size: .86rem; }
 @media (max-width: 900px) { .m365 { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 520px) { .m365 { grid-template-columns: 1fr; } }
 .flash { border-radius: 18px; animation: gridFlash 1.5s ease-out; }
