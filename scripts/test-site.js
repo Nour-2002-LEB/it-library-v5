@@ -387,8 +387,10 @@ await check('the admin area stands apart from the library pages', async () => {
   const account = /<h5>Account<\/h5>([\s\S]*?)<\/div>/.exec(foot)[1];
   assert.ok(!/admin/i.test(account), 'Admin is still listed among the student links');
   assert.strictEqual([...foot.matchAll(/href="\/admin\.html"/g)].length, 1, 'the admin link appears more than once');
-  assert.ok(/\.f-owner\s*\{/.test(fs.readFileSync(path.join(publicDir, 'css', 'style.css'), 'utf8')),
-    'the Owner area has no styles');
+  const css = fs.readFileSync(path.join(publicDir, 'css', 'style.css'), 'utf8');
+  assert.ok(/\.f-owner\s*\{[^}]*display:\s*flex/.test(css), 'the Owner area has no styles');
+  assert.ok(/\.f-owner\[hidden\]\s*\{[^}]*display:\s*none/.test(css),
+    'the flex rule on .f-owner defeats the hidden attribute, so students would see the admin link');
 
   const adminHtml = fs.readFileSync(path.join(publicDir, 'admin.html'), 'utf8');
   assert.ok(!adminHtml.includes('/js/footer.js'), 'the admin page still loads the student footer');

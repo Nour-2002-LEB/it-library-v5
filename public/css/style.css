@@ -395,6 +395,7 @@ footer.site-footer {
   border-top: 1px solid var(--glass-border); padding: 14px 24px 20px;
   display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .82rem;
 }
+.f-owner[hidden] { display: none; }
 .f-owner-label {
   padding: 4px 10px; border: 1px solid var(--glass-border); border-radius: 999px;
   font-size: .68rem; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted);
