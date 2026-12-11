@@ -46,11 +46,11 @@
     file: 'M6.5 2.8h7.7L18.5 7v14.2H6.5zM14 2.8V7h4.5M9.2 11.5h5.6M9.2 15h5.6M9.2 18h3.4',
   };
   const ROWS = [
-    ['book', 'Courses', 'IT and CS, from the ground up'],
-    ['web', 'Web projects', 'Build it, then show it off'],
-    ['phone', 'Mobile projects', 'Hands-on builds for phones'],
-    ['layers', 'Full stack projects', 'Front to back, start to finish'],
-    ['file', 'Word and PowerPoint materials', 'Clean, ready to use'],
+    ['book', 'Courses', 'IT and CS, from the ground up', '/catalog.html'],
+    ['web', 'Web projects', 'Build it, then show it off', '/catalog.html#fullstack/courses'],
+    ['phone', 'Mobile projects', 'Hands-on builds for phones', '/catalog.html#mobile/projects'],
+    ['layers', 'Full stack projects', 'Front to back, start to finish', '/catalog.html#fullstack/projects'],
+    ['file', 'Word and PowerPoint materials', 'Clean, ready to use', '/docs.html'],
   ];
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const SALES = `
@@ -74,7 +74,7 @@
       <aside class="panel">
         <div class="panel-dots"><i></i><i></i><i></i></div>
         <div class="panel-title">Inside the library</div>
-        ${ROWS.map(([ic, t, s]) => `<div class="srow">${svg(IC[ic])}<div><strong>${t}</strong><span>${s}</span></div></div>`).join('')}
+        ${ROWS.map(([ic, t, s, href]) => `<a class="srow" href="${href}">${svg(IC[ic])}<div><strong>${t}</strong><span>${s}</span></div></a>`).join('')}
         <div class="panel-foot"><span>5 collections</span></div>
       </aside>
     </section>`;
@@ -138,11 +138,30 @@
   };
   if (document.body.dataset.page === 'catalog') {
     let catalog = { courses: [], projects: [] };
-    let track = location.hash.replace('#', '') || 'fullstack';
-    if (!STACKS[track]) track = 'fullstack';
+    const [hashTrack, hashGrid] = location.hash.replace('#', '').split('/');
+    let track = STACKS[hashTrack] ? hashTrack : 'fullstack';
+    let grid = ['courses', 'projects'].includes(hashGrid) ? hashGrid : '';
     let stack = STACKS[track][0][0];
 
-    fetch('/api/catalog').then(r => r.json()).then(d => { catalog = d; render(); });
+    const jumpToGrid = () => {
+      if (!grid) return;
+      const el = grid === 'courses' ? $('#courseGrid') : $('#projectGrid');
+      grid = '';
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1500);
+    };
+
+    fetch('/api/catalog').then(r => r.json()).then(d => { catalog = d; render(); jumpToGrid(); });
+
+    window.addEventListener('hashchange', () => {
+      const [t, g] = location.hash.replace('#', '').split('/');
+      if (!STACKS[t]) return;
+      track = t; stack = STACKS[track][0][0];
+      grid = ['courses', 'projects'].includes(g) ? g : '';
+      render(); jumpToGrid();
+    });
 
     const cardHtml = (x) => `
       <div class="card">
@@ -173,7 +192,7 @@
     document.querySelectorAll('#trackTabs .tab').forEach(t =>
       t.addEventListener('click', () => {
         track = t.dataset.track; stack = STACKS[track][0][0];
-        history.replaceState(null, '', '#' + track); render();
+        history.replaceState(null, '', '#' + track + (grid ? '/' + grid : '')); render();
       }));
 
     $('#requestForm').addEventListener('submit', async (e) => {

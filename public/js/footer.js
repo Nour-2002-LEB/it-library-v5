@@ -64,6 +64,7 @@ const PAY_NOTE = 'Pay by Whish, OMT, BLOM or bank transfer - we never ask for yo
         <a href="/catalog.html#mobile">Mobile apps</a>
         <a href="/catalog.html#csharp">C# &amp; desktop</a>
         <a href="/hints.html">Beginner hints</a>
+        <a href="/docs.html">Microsoft 360 files</a>
         <a href="/ai.html">AI helper</a>
       </div>
 

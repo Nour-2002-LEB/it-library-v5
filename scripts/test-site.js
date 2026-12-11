@@ -64,7 +64,7 @@ console.log('\nIT Library V5 - end-to-end test\n');
 
 await check('every page and asset is served', async () => {
   const pages = ['/', '/index.html', '/signin.html', '/catalog.html', '/hints.html', '/ai.html',
-    '/payment.html', '/dashboard.html', '/admin', '/admin.html', '/css/style.css', '/js/app.js',
+    '/payment.html', '/dashboard.html', '/docs.html', '/admin', '/admin.html', '/css/style.css', '/js/app.js',
     '/js/admin.js', '/js/bg.js', '/js/footer.js', '/js/nav.js', '/assets/mirror-hall.jpg', '/assets/colonnade.jpg'];
   for (const p of pages) {
     const r = await realFetch(base + p);
@@ -319,14 +319,30 @@ await check('the dashboard page and shared footer are wired on every page', asyn
 });
 
 await check('every page can open the nav from a hamburger', async () => {
-  const pages = fs.readdirSync(publicDir).filter(f => f.endsWith('.html'));
-  for (const p of pages) {
+  for (const p of fs.readdirSync(publicDir).filter(f => f.endsWith('.html'))) {
     const src = fs.readFileSync(path.join(publicDir, p), 'utf8');
     assert.ok(src.includes('/js/nav.js'), `${p} does not load the menu script`);
   }
   const css = fs.readFileSync(path.join(publicDir, 'css', 'style.css'), 'utf8');
   assert.ok(/\.menuBtn\s*\{/.test(css) && /\.topbar\.open nav/.test(css), 'no hamburger sheet styles');
   assert.ok(/\.tbl-wrap tr:first-child \{ display: none/.test(css), 'admin tables do not stack on phones');
+});
+
+await check('the Inside the library rows link to real pages', async () => {
+  const src = fs.readFileSync(path.join(publicDir, 'js', 'app.js'), 'utf8');
+  const rows = [...src.matchAll(/\['\w+', '[^']+', '[^']+', '([^']+)'\]/g)].map(m => m[1]);
+  assert.strictEqual(rows.length, 5, `expected 5 linked rows, got ${rows.length}`);
+  for (const href of rows) {
+    const file = href.split('#')[0].replace(/^\//, '');
+    assert.ok(fs.existsSync(path.join(publicDir, file)), `row links to a missing file: ${href}`);
+  }
+  assert.ok(new Set(rows).size >= 4, 'the rows all point at the same place');
+  assert.ok(/<a class="srow" href=/.test(src), 'rows are still plain divs');
+
+  const docs = fs.readFileSync(path.join(publicDir, 'docs.html'), 'utf8');
+  for (const app of ['Word', 'Excel', 'PowerPoint', 'Outlook', 'OneNote', 'Teams', 'Access']) {
+    assert.ok(docs.includes(`<h3>${app}</h3>`), `materials page is missing ${app}`);
+  }
 });
 
 await check('the admin inbox can be driven from a phone', async () => {

@@ -344,6 +344,12 @@ footer { text-align: center; color: var(--muted); padding: 30px; font-size: .85r
 [data-theme="dark"] .srow { background: rgba(255, 255, 255, .035); }
 [data-theme="light"] .srow { background: rgba(255, 255, 255, .75); }
 .srow:hover { border-color: var(--accent); box-shadow: var(--hover-shadow); transform: translateX(3px); }
+a.srow { text-decoration: none; color: inherit; }
+a.srow::after {
+  content: "\2192"; margin-left: auto; color: var(--accent); font-size: 1.05rem;
+  opacity: .45; transition: transform .25s, opacity .25s;
+}
+a.srow:hover::after { opacity: 1; transform: translateX(4px); }
 .srow svg { flex: 0 0 auto; width: 22px; height: 22px; stroke: var(--accent); }
 .srow strong { display: block; font-size: .98rem; }
 .srow span { display: block; font-size: .85rem; color: var(--muted); }
@@ -432,3 +438,30 @@ footer.site-footer {
 .switch { display: flex; align-items: center; gap: 10px; margin: 10px 0 16px; font-size: .92rem; color: var(--muted); }
 button.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--glass-border); }
 button.btn.ghost:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ============ Microsoft 360 materials page ============ */
+.docs-head { margin: 26px 0 8px; }
+.docs-head h2 { font-size: 1.9rem; margin-bottom: 8px; }
+.docs-head .lead { color: var(--muted); max-width: 720px; }
+.docs-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+.docs-cta .note { color: var(--muted); font-size: .86rem; }
+.m365 {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 26px 0;
+}
+.app-card {
+  padding: 18px; border-radius: 16px; border: 1px solid var(--glass-border);
+  background: var(--surface); transition: all .25s;
+}
+.app-card:hover { border-color: var(--c); transform: translateY(-3px); box-shadow: var(--hover-shadow); }
+.app-card .glyph {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; border-radius: 11px; margin-bottom: 12px;
+  background: var(--c); color: #fff; font-weight: 700; font-size: .84rem; letter-spacing: .5px;
+}
+.app-card h3 { margin: 0 0 6px; font-size: 1.02rem; }
+.app-card p { margin: 0; color: var(--muted); font-size: .87rem; }
+@media (max-width: 900px) { .m365 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .m365 { grid-template-columns: 1fr; } }
+.flash { border-radius: 18px; animation: gridFlash 1.5s ease-out; }
+@keyframes gridFlash { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
