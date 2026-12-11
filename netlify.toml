@@ -1,6 +1,10 @@
 [build]
   publish = "public"
 
+# Pin the CI runtime to the Node major the site is verified on today.
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   directory = "netlify/functions"
   # sanitize-html pulls in htmlparser2, which is ESM-only; bundling inlines it
