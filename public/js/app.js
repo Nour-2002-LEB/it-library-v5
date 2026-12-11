@@ -163,12 +163,12 @@
       render(); jumpToGrid();
     });
 
-    const cardHtml = (x) => `
+    const cardHtml = (x, kind) => `
       <div class="card">
         <h3>${esc(x.title)}</h3>
         <p class="muted">${esc(x.description || '')}</p>
         <p><span class="badge">${esc(x.level)}</span> <span class="price">$${Number(x.price).toFixed(2)}</span></p>
-        <button class="btn" data-buy="${esc(x.title)}" data-price="${esc(x.price)}">Buy / pay for this</button>
+        <button class="btn" data-buy="${esc(x.title)}" data-kind="${kind}" data-price="${esc(x.price)}">Buy / pay for this</button>
       </div>`;
 
     function render() {
@@ -181,11 +181,13 @@
         b.addEventListener('click', () => { stack = b.dataset.stack; render(); }));
 
       const f = (arr) => arr.filter(x => x.track === track && x.stack === stack);
-      $('#courseGrid').innerHTML = f(catalog.courses).map(cardHtml).join('') || '<p class="muted">Nothing here yet.</p>';
-      $('#projectGrid').innerHTML = f(catalog.projects).map(cardHtml).join('') || '<p class="muted">Nothing here yet.</p>';
+      $('#courseGrid').innerHTML = f(catalog.courses).map((x) => cardHtml(x, 'course')).join('') || '<p class="muted">Nothing here yet.</p>';
+      $('#projectGrid').innerHTML = f(catalog.projects).map((x) => cardHtml(x, 'project')).join('') || '<p class="muted">Nothing here yet.</p>';
       document.querySelectorAll('[data-buy]').forEach(b =>
         b.addEventListener('click', () => {
-          sessionStorage.setItem('buy', JSON.stringify({ item: b.dataset.buy, amount: b.dataset.price }));
+          sessionStorage.setItem('buy', JSON.stringify({
+            item: b.dataset.buy, amount: b.dataset.price, kind: b.dataset.kind,
+          }));
           location.href = '/payment.html';
         }));
     }
@@ -211,7 +213,7 @@
   if (document.body.dataset.page === 'payment') {
     const pre = JSON.parse(sessionStorage.getItem('buy') || 'null');
     if (pre) {
-      $('#plan').value = /^\d+(\.\d+)?$/.test(String(pre.amount)) && Number(pre.amount) >= 15 ? 'project' : 'course';
+      if (pre.kind === 'course' || pre.kind === 'project') $('#plan').value = pre.kind;
       $('#item').value = pre.item; $('#amount').value = pre.amount;
     }
     $('#payForm').addEventListener('submit', async (e) => {

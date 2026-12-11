@@ -364,6 +364,16 @@ await check('the download links are closed to guests and open to students', asyn
   assert.ok(!/data-dl="[^"]+"[^>]*href="https/.test(docs), 'guest HTML already exposes a Microsoft URL');
 });
 
+await check('the Pricing form follows the real item type, not the price', async () => {
+  const src = fs.readFileSync(path.join(publicDir, 'js', 'app.js'), 'utf8');
+  assert.ok(/data-kind="\$\{kind\}"/.test(src), 'catalog cards do not carry their kind');
+  assert.ok(/cardHtml\(x, 'course'\)/.test(src), 'course cards are not stamped as courses');
+  assert.ok(/cardHtml\(x, 'project'\)/.test(src), 'project cards are not stamped as projects');
+  assert.ok(/kind: b\.dataset\.kind/.test(src), 'the clicked kind is not stored with the purchase');
+  assert.ok(/pre\.kind === 'course' \|\| pre\.kind === 'project'/.test(src), 'the plan is not taken from the stored kind');
+  assert.ok(!/pre\.amount[^;]*>=\s*15/.test(src), 'the plan is still guessed from the price');
+});
+
 await check('the admin inbox can be driven from a phone', async () => {
   const html = fs.readFileSync(path.join(publicDir, 'admin.html'), 'utf8');
   for (const id of ['id="pay"', 'id="msg"', 'id="content"', 'id="refreshBtn"', 'id="adminSum"', 'id="payFilter"']) {
