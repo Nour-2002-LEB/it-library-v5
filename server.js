@@ -325,6 +325,8 @@ app.post('/api/admin/login', authLimiter, (req, res) => {
   res.json({ ok: true });
 });
 
+app.get('/api/admin/whoami', requireAdmin, (req, res) => res.json({ ok: true }));
+
 app.get('/api/admin/payments', requireAdmin, async (req, res) => {
   const { data } = await supabase.from('payments')
     .select('id, plan, item, amount, method, reference, status, created_at, students(full_name, email)')

@@ -73,7 +73,6 @@ const PAY_NOTE = 'Pay by Whish, OMT, BLOM or bank transfer - we never ask for yo
         <a href="/dashboard.html">My dashboard</a>
         <a href="/payment.html">Pricing &amp; early access</a>
         <a href="/signin.html">Sign in / register</a>
-        <a href="/admin.html">Admin</a>
       </div>
 
       <div class="f-col f-social">
@@ -86,6 +85,12 @@ const PAY_NOTE = 'Pay by Whish, OMT, BLOM or bank transfer - we never ask for yo
       <span>&copy; <span id="fYear"></span> IT Library - built for students, by a student.</span>
       <span class="f-note">${PAY_NOTE}</span>
       <a class="f-up" href="#top">Back to top &uarr;</a>
+    </div>
+
+    <div class="f-owner" id="fOwner" hidden>
+      <span class="f-owner-label">Owner area</span>
+      <a href="/admin.html" target="_blank" rel="noopener noreferrer">Admin dashboard &nearr;</a>
+      <span class="f-note">Staff only - opens in its own tab.</span>
     </div>`;
 
   const year = footer.querySelector('#fYear');
@@ -98,5 +103,11 @@ const PAY_NOTE = 'Pay by Whish, OMT, BLOM or bank transfer - we never ask for yo
     const c = (d.courses || []).length, p = (d.projects || []).length;
     if (!c && !p) return;
     box.innerHTML = `<b>${c}</b> courses &middot; <b>${p}</b> projects &middot; updated ${new Date().toLocaleDateString()}`;
+  }).catch(() => {});
+
+  // Only a browser with an admin session ever sees the link to the admin page.
+  fetch('/api/admin/whoami').then(r => (r.status === 200 ? r.json() : null)).then((d) => {
+    const owner = footer.querySelector('#fOwner');
+    if (owner && d && d.ok) owner.hidden = false;
   }).catch(() => {});
 })();

@@ -164,9 +164,11 @@ await check('a request without a kind or title is refused', async () => {
 });
 
 await check('admin data is closed to students', async () => {
-  for (const p of ['/api/admin/payments', '/api/admin/requests', '/api/admin/catalog']) {
+  for (const p of ['/api/admin/payments', '/api/admin/requests', '/api/admin/catalog', '/api/admin/whoami']) {
     const r = await call('GET', p);
     assert.strictEqual(r.status, 401, `${p} opened to a student`);
+    const g = await call('GET', p, undefined, 'none');
+    assert.strictEqual(g.status, 401, `${p} opened to a guest`);
   }
 });
 
@@ -304,7 +306,7 @@ await check('the dashboard page and shared footer are wired on every page', asyn
   assert.ok(dash.includes('id="dashGuest"') && dash.includes('id="dashBody"'),
     'dashboard must show a sign-in prompt and a member view');
   for (const p of pages) {
-    if (p === 'signin.html') continue;                     // focused form page, no nav/footer
+    if (p === 'signin.html' || p === 'admin.html') continue; // focused pages: no shared footer
     const src = fs.readFileSync(path.join(publicDir, p), 'utf8');
     assert.ok(src.includes('/js/footer.js'), `${p} does not load the footer`);
     if (p !== 'admin.html') {
@@ -370,6 +372,35 @@ await check('the admin inbox can be driven from a phone', async () => {
   const src = fs.readFileSync(path.join(publicDir, 'js', 'admin.js'), 'utf8');
   assert.ok(src.includes('data-label='), 'admin cells have no labels for the card layout');
   assert.ok(/data-pf="pending"/.test(src) || html.includes('data-pf="pending"'), 'no pending filter');
+});
+
+await check('the admin area stands apart from the library pages', async () => {
+  const foot = fs.readFileSync(path.join(publicDir, 'js', 'footer.js'), 'utf8');
+  const owner = /<div class="f-owner"([^>]*)>([\s\S]*?)<\/div>/.exec(foot);
+  assert.ok(owner, 'the footer has no Owner area of its own');
+  assert.ok(/\shidden\b/.test(owner[1]), 'the Owner area is visible to every visitor');
+  assert.ok(/href="\/admin\.html"[^>]*target="_blank"/.test(owner[2]), 'the admin link does not open in a new tab');
+  assert.ok(/rel="noopener/.test(owner[2]), 'the admin link is missing rel="noopener"');
+  assert.ok(foot.includes('/api/admin/whoami'), 'nothing reveals the Owner area for the admin');
+  const who = await call('GET', '/api/admin/whoami', undefined, 'admin');
+  assert.strictEqual(who.status, 200, 'a logged-in admin is not recognised by whoami');
+  const account = /<h5>Account<\/h5>([\s\S]*?)<\/div>/.exec(foot)[1];
+  assert.ok(!/admin/i.test(account), 'Admin is still listed among the student links');
+  assert.strictEqual([...foot.matchAll(/href="\/admin\.html"/g)].length, 1, 'the admin link appears more than once');
+  assert.ok(/\.f-owner\s*\{/.test(fs.readFileSync(path.join(publicDir, 'css', 'style.css'), 'utf8')),
+    'the Owner area has no styles');
+
+  const adminHtml = fs.readFileSync(path.join(publicDir, 'admin.html'), 'utf8');
+  assert.ok(!adminHtml.includes('/js/footer.js'), 'the admin page still loads the student footer');
+  const adminNav = /<nav>([\s\S]*?)<\/nav>/.exec(adminHtml)[1];
+  assert.ok(!/href="\/(?!\/)/.test(adminNav), 'the admin nav still links into the library');
+  assert.ok((adminNav.match(/href="#/g) || []).length === 3, 'the admin nav should only jump inside the page');
+
+  for (const p of fs.readdirSync(publicDir).filter(f => f.endsWith('.html') && f !== 'admin.html')) {
+    const src = fs.readFileSync(path.join(publicDir, p), 'utf8');
+    const nav = /<nav>([\s\S]*?)<\/nav>/.exec(src)[1];
+    assert.ok(!/admin/i.test(nav), `${p} nav links to the admin area`);
+  }
 });
 
 await check('dashboard data routes need a signed-in student', async () => {

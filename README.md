@@ -41,7 +41,9 @@ https://it-library-v5.netlify.app - the Express app runs as one Netlify Function
 3. Open your Supabase project -> **SQL Editor** -> paste and run `supabase/schema.sql`
    (creates tables, RLS policies, and seeds the catalog).
 4. `npm start` -> http://localhost:3000
-5. Admin: open `/admin.html` and login with `ADMIN_PASSWORD`.
+5. Admin: open `/admin.html` and login with `ADMIN_PASSWORD`. The admin area is private - no student
+   page links to it, and the footer's "Owner area" row only appears in a browser that already holds
+   an admin session (`GET /api/admin/whoami`).
 
 ## AI rules
 - Free students: **10 questions per rolling 5-hour window**; when used up the chatbot closes and
